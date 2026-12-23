@@ -5,6 +5,7 @@ import IOSurface
 import BoundedMemory
 @testable import DocumentXPC
 import DocumentNative
+import DocumentMessages
 
 final class DocumentDeferredPixelIdentityTests: XCTestCase {
     private func context(width: Int = 71, height: Int = 41) throws -> CGContext {
@@ -75,7 +76,7 @@ final class DocumentDeferredPixelIdentityTests: XCTestCase {
         canonical.draw(tall, in: CGRect(x: 0, y: 0, width: tall.width, height: tall.height))
         let expectedTall = try digest(prefix: "vision:71:197", context: canonical)
         XCTAssertEqual(DocumentDigest.pixels(tall, prefix: "vision:71:197"), expectedTall)
-        XCTAssertEqual(DocumentDigest.scratchBytes(tall), canonical.bytesPerRow * 64)
+        XCTAssertEqual(DocumentDigest.scratchBytes(tall), canonical.bytesPerRow * 64 + 3 * DocumentFingerprint.chunkBytes)
 
         let sixK = try XCTUnwrap(context(width: 6000, height: 3375).makeImage())
         let sixKCanonical = try context(width: 6000, height: 3375)
@@ -123,16 +124,15 @@ final class DocumentDeferredPixelIdentityTests: XCTestCase {
 
         let small = try XCTUnwrap(CGContext(data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 16, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         XCTAssertTrue(document_bitmap_fill(small, 0))
-        var sha = CC_SHA256_CTX()
-        CC_SHA256_Init(&sha)
-        XCTAssertFalse(document_digest_bitmap(&sha, small, 33))
-        XCTAssertFalse(document_digest_bitmap(&sha, small, Int.max))
-        XCTAssertTrue(document_digest_bitmap(&sha, small, 0))
-        XCTAssertTrue(document_digest_bitmap(&sha, small, 32))
-        XCTAssertTrue(document_digest_data(&sha, Data() as CFData))
-        XCTAssertTrue(document_digest_data(&sha, Data([1, 2, 3]) as CFData))
-        var out = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
-        CC_SHA256_Final(&out, &sha)
-        XCTAssertEqual(Data(out), HeapBytes.sha256(Data(count: 32) + Data([1, 2, 3])))
+        XCTAssertNil(document_bitmap_copy_bytes(small, 0, 33))
+        XCTAssertNil(document_bitmap_copy_bytes(small, Int.max, 1))
+        XCTAssertNil(document_bitmap_copy_bytes(small, 1, Int.max))
+        XCTAssertNil(document_bitmap_copy_bytes(small, 33, 0))
+        XCTAssertEqual(document_bitmap_copy_bytes(small, 32, 0) as Data?, Data())
+        XCTAssertEqual(document_bitmap_copy_bytes(small, 0, 32) as Data?, Data(count: 32))
+        XCTAssertTrue(document_bitmap_fill(small, 0x5a))
+        XCTAssertEqual(document_bitmap_copy_bytes(small, 4, 17) as Data?, Data(repeating: 0x5a, count: 17))
+        let large = try context(width: 1024, height: 32)
+        XCTAssertNil(document_bitmap_copy_bytes(large, 0, DocumentFingerprint.chunkBytes + 1))
     }
 }

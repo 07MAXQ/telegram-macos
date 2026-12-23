@@ -63,29 +63,13 @@ bool document_bitmap_copy_rows(CGContextRef bitmap, CFDataRef source, size_t sou
     return true;
 }
 
-bool document_digest_bitmap(CC_SHA256_CTX *digest, CGContextRef bitmap, size_t count) {
+CFDataRef document_bitmap_copy_bytes(CGContextRef bitmap, size_t offset, size_t count) {
     size_t length;
     uint8_t *bytes = document_bitmap_bytes(bitmap, &length);
-    if (bytes == NULL || count > length || count > UINT32_MAX) {
-        return false;
+    if (bytes == NULL || offset > length || count > length - offset || count > 64 * 1024) {
+        return NULL;
     }
-    CC_SHA256_Update(digest, bytes, (CC_LONG)count);
-    return true;
-}
-
-bool document_digest_data(CC_SHA256_CTX *digest, CFDataRef data) {
-    CFIndex length = CFDataGetLength(data);
-    if (length < 0 || (uint64_t)length > UINT32_MAX) {
-        return false;
-    }
-    if (length > 0) {
-        const uint8_t *bytes = CFDataGetBytePtr(data);
-        if (bytes == NULL) {
-            return false;
-        }
-        CC_SHA256_Update(digest, bytes, (CC_LONG)length);
-    }
-    return true;
+    return CFDataCreate(kCFAllocatorDefault, bytes + offset, (CFIndex)count);
 }
 
 int32_t document_pixel_buffer_byte(CVPixelBufferRef buffer, size_t row, size_t column) {

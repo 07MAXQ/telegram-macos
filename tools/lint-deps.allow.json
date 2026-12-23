@@ -214,6 +214,7 @@
   "CodeHighlightXPC -> ContentDigest": "Names highlight cache entries by the SHA-256 of the code without CommonCrypto",
   "DocumentXPC -> IsolatedBulk": "Documents, text and pictures over 128 KiB travel in an IOSurface beside their header",
   "DocumentXPC -> ContentDigest": "Keys contact card previews by the SHA-256 of the card without CommonCrypto",
+  "DocumentMessages -> ContentDigest": "Computes portable document failure fingerprints while preserving the original SHA-256 keys",
   "ExportArchive -> ContentDigest": "Encrypts and authenticates exported chats with AES-256 and SHA-256 without CommonCrypto",
   "HiddenSpace -> ContentDigest": "Derives and authenticates hidden space keys with SHA-256 without CommonCrypto",
   "LocalAnimations -> ContentDigest": "Checks downloaded animations against the SHA-256 in the manifest without CommonCrypto",
