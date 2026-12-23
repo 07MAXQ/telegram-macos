@@ -75,8 +75,12 @@ chatExportUI.plugins = nil
 chatExportUI.exclude += [
     "ChatExportController.swift", "ChatExportHtmlWriter.swift", "ChatExportLoomScreens.swift",
     "ChatExportManager.swift", "ChatExportSelection.swift", "EncryptedExport.swift", "EncryptedExportSupport.swift",
-    "ExportJsonWriter.swift", "RunningExport.swift", "Strings+ChatExportUI.swift",
+    "RunningExport.swift", "Strings+ChatExportUI.swift",
 ]
+#if os(Windows)
+chatExportUI.exclude.append("ExportJsonWriter.swift")
+chatExportUITests.exclude.append("PortableExportJsonWriterTests.swift")
+#endif
 chatExportUITests.dependencies = ["ChatExportUI"]
 chatExportUITests.path = "Tests/ChatExportUITests/Overview"
 #endif

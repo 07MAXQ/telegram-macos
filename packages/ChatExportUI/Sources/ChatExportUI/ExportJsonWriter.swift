@@ -115,7 +115,7 @@ extension FileHandle {
     func writeUTF8(_ string: String) throws {
         var pending = Array(string.utf8)
         while !pending.isEmpty {
-            let written = Darwin.write(fileDescriptor, pending, pending.count)
+            let written = Foundation.write(fileDescriptor, pending, pending.count)
             if written > 0 {
                 pending.removeFirst(written)
             } else if written == 0 || errno != EINTR {
