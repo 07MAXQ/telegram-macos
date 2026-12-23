@@ -3,17 +3,9 @@ import Foundation
 import LoomUI
 import VideoThumbnailTiming
 
-private func videoEditorThumbnailSize(_ size: CGSize) -> CGSize? {
-    let size = size.multipliedByScreenScale()
-    guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0, size.width <= 4096, size.height <= 4096 else { return nil }
-    return CGSize(width: ceil(size.width), height: ceil(size.height))
-}
-
-private func videoEditorThumbnailImage(_ image: CGImage, size: CGSize, blurred: Bool) -> CGImage? {
-    let scale = min(size.width / CGFloat(image.width), size.height / CGFloat(image.height))
-    let width = max(1, Int(floor(CGFloat(image.width) * scale)))
-    let height = max(1, Int(floor(CGFloat(image.height) * scale)))
-    var drawing = LoomPictureDrawing(size: CGSize(width: width, height: height), space: CGColorSpaceCreateDeviceRGB())
+private func videoEditorThumbnailImage(_ image: CGImage, geometry: VideoThumbnailGeometry, blurred: Bool) -> CGImage? {
+    guard let size = geometry.aspectFit(sourceWidth: image.width, sourceHeight: image.height) else { return nil }
+    var drawing = LoomPictureDrawing(size: size, space: CGColorSpaceCreateDeviceRGB())
     drawing.draw(image, in: drawing.bounds, quality: .high)
     guard let thumbnail = drawing.image() else { return nil }
     return blurred ? blurredImage(thumbnail, radius: 15, iterations: 1) : thumbnail
@@ -44,15 +36,15 @@ public extension VideoThumbnailSource {
 
     func scrubber(size: CGSize, count: Int, gradually: Bool, blur: Bool) -> Signal<([CGImage], Bool), NoError> {
         return Signal { subscriber in
-            guard let size = videoEditorThumbnailSize(size), count > 0, count <= VideoThumbnailSchedule.maximumCount else {
+            guard let geometry = VideoThumbnailGeometry(scaledSize: size.multipliedByScreenScale()), count > 0, count <= VideoThumbnailSchedule.maximumCount else {
                 subscriber.putNext(([], true))
                 subscriber.putCompletion()
                 return EmptyDisposable
             }
             var placeholder: CGImage?
-            return self.request(size: size, count: count, gradually: gradually) { images, complete in
+            return self.request(size: geometry.pixels, count: count, gradually: gradually) { images, complete in
                 let frames = filledVideoThumbnails(images) { first in
-                    if blur, placeholder == nil { placeholder = videoEditorThumbnailImage(first, size: size, blurred: true) ?? first }
+                    if blur, placeholder == nil { placeholder = videoEditorThumbnailImage(first, geometry: geometry, blurred: true) ?? first }
                     return placeholder
                 }
                 subscriber.putNext((frames, complete))
@@ -63,14 +55,16 @@ public extension VideoThumbnailSource {
 
     func avatarPreview(highSize: CGSize, lowSize: CGSize, at seconds: Double) -> Signal<(CGImage?, CGImage?), NoError> {
         return Signal { subscriber in
-            guard let highSize = videoEditorThumbnailSize(highSize), let lowSize = videoEditorThumbnailSize(lowSize), seconds.isFinite, seconds >= 0 else {
+            guard let high = VideoThumbnailGeometry(scaledSize: highSize.multipliedByScreenScale()),
+                  let low = VideoThumbnailGeometry(scaledSize: lowSize.multipliedByScreenScale()),
+                  seconds.isFinite, seconds >= 0 else {
                 subscriber.putNext((nil, nil))
                 subscriber.putCompletion()
                 return EmptyDisposable
             }
-            return self.request(size: highSize, count: 1, seconds: seconds, gradually: false) { images, _ in
+            return self.request(size: high.pixels, count: 1, seconds: seconds, gradually: false) { images, _ in
                 let image = images.first ?? nil
-                let thumbnail = image.flatMap { videoEditorThumbnailImage($0, size: lowSize, blurred: false) }
+                let thumbnail = image.flatMap { videoEditorThumbnailImage($0, geometry: low, blurred: false) }
                 subscriber.putNext((image, thumbnail))
                 subscriber.putCompletion()
             }
