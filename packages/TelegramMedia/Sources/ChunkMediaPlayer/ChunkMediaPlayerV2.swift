@@ -8,6 +8,7 @@ import IOSurface
 import TelegramMediaPlayer
 import MediaPlayerCore
 import MediaDecodeXPC
+import ChunkAudioTiming
 
 public protocol ChunkMediaPlayerSourceImpl: AnyObject {
     var partsState: Signal<ChunkMediaPlayerPartsState, NoError> { get }
@@ -157,12 +158,6 @@ public final class ChunkMediaPlayerV2 {
         }
     }
 
-    private struct AudioBufferTimingState {
-        var sampleRate: CMTimeScale
-        var anchorPts: CMTime
-        var nextSampleOffset: Int64
-    }
-    
     private final class LoadedPartsMediaData {
         var hasFailed = false
         var ids: [ChunkMediaPlayerPart.Id] = []
@@ -171,7 +166,7 @@ public final class ChunkMediaPlayerV2 {
         var directReaderId: Double?
         var notifiedHasSound: Bool = false
         var seekFromMinTimestamp: Double?
-        var audioBufferTimingState: AudioBufferTimingState?
+        var audioBufferTimingState: ChunkAudioTimeline<CMTime>?
         var lastVideoSeekFrame: CMSampleBuffer?
     }
     
@@ -1466,7 +1461,7 @@ public final class ChunkMediaPlayerV2 {
         return result
     }
 
-    private static func normalizeAudioSampleBuffer(_ sampleBuffer: CMSampleBuffer, state: inout AudioBufferTimingState?) -> CMSampleBuffer {
+    private static func normalizeAudioSampleBuffer(_ sampleBuffer: CMSampleBuffer, state: inout ChunkAudioTimeline<CMTime>?) -> CMSampleBuffer {
         let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         let sampleCount = CMSampleBufferGetNumSamples(sampleBuffer)
         guard pts.seconds.isFinite, sampleCount > 0, let formatDescription = CMSampleBufferGetFormatDescription(sampleBuffer), let streamDescription = CMAudioFormatDescriptionGetStreamBasicDescription(formatDescription) else {
@@ -1474,47 +1469,22 @@ public final class ChunkMediaPlayerV2 {
             return sampleBuffer
         }
 
-        let sampleRateValue = streamDescription.pointee.mSampleRate
-        let roundedSampleRate = sampleRateValue.rounded()
-        guard sampleRateValue.isFinite, roundedSampleRate > 0.0, roundedSampleRate <= Double(Int32.max), abs(sampleRateValue - roundedSampleRate) < 0.001 else {
-            state = nil
-            return sampleBuffer
-        }
-        let sampleRate = CMTimeScale(roundedSampleRate)
-        let sampleCountValue = Int64(sampleCount)
-
-        guard var currentState = state, currentState.sampleRate == sampleRate else {
-            state = AudioBufferTimingState(sampleRate: sampleRate, anchorPts: pts, nextSampleOffset: sampleCountValue)
-            return sampleBuffer
-        }
-
-        let expectedPts = CMTimeAdd(currentState.anchorPts, CMTime(value: currentState.nextSampleOffset, timescale: currentState.sampleRate))
-        let inputDelta = CMTimeSubtract(pts, expectedPts).seconds
-        guard inputDelta.isFinite, abs(inputDelta) <= 2.0 / 1000.0 else {
-            state = AudioBufferTimingState(sampleRate: sampleRate, anchorPts: pts, nextSampleOffset: sampleCountValue)
-            return sampleBuffer
-        }
-
-        let normalizedSampleBuffer: CMSampleBuffer
-        if CMTimeCompare(pts, expectedPts) == 0 {
-            normalizedSampleBuffer = sampleBuffer
-        } else {
-            let timeOffset = CMTimeSubtract(expectedPts, pts)
-            guard let updatedSampleBuffer = createSampleBuffer(fromSampleBuffer: sampleBuffer, withTimeOffset: timeOffset, duration: nil) else {
-                state = AudioBufferTimingState(sampleRate: sampleRate, anchorPts: pts, nextSampleOffset: sampleCountValue)
-                return sampleBuffer
+        var normalized = sampleBuffer
+        ChunkAudioTimeline.append(
+            to: &state, timestamp: pts, sampleCount: Int64(sampleCount), sampleRate: streamDescription.pointee.mSampleRate,
+            expectedTimestamp: { anchor, offset, rate in CMTimeAdd(anchor, CMTime(value: offset, timescale: rate)) },
+            deltaSeconds: { CMTimeSubtract($0, $1).seconds },
+            align: { expected in
+                if CMTimeCompare(pts, expected) == 0 { return true }
+                let offset = CMTimeSubtract(expected, pts)
+                guard let updated = createSampleBuffer(fromSampleBuffer: sampleBuffer, withTimeOffset: offset, duration: nil) else {
+                    return false
+                }
+                normalized = updated
+                return true
             }
-            normalizedSampleBuffer = updatedSampleBuffer
-        }
-
-        let (nextSampleOffset, overflow) = currentState.nextSampleOffset.addingReportingOverflow(sampleCountValue)
-        if overflow {
-            state = AudioBufferTimingState(sampleRate: sampleRate, anchorPts: pts, nextSampleOffset: sampleCountValue)
-        } else {
-            currentState.nextSampleOffset = nextSampleOffset
-            state = currentState
-        }
-        return normalizedSampleBuffer
+        )
+        return normalized
     }
 }
 
