@@ -1,7 +1,7 @@
 import XCTest
-@testable import TelegramMediaImages
+import ImageImportPolicy
 
-final class ImageFilenameExtensionTests: XCTestCase {
+final class ImageImportPolicyTests: XCTestCase {
     func testStandardAndExtendedImageTypes() {
         XCTAssertEqual(imageFilenameExtension(for: "public.jpeg", fallback: "bin"), "jpeg")
         XCTAssertEqual(imageFilenameExtension(for: "public.png", fallback: "bin"), "png")
@@ -22,5 +22,19 @@ final class ImageFilenameExtensionTests: XCTestCase {
         XCTAssertEqual(imageFilenameExtension(for: "com.dxo.raw-image", fallback: "bin"), "dxo")
         XCTAssertEqual(imageFilenameExtension(for: "com.nikon.nef-raw-image", fallback: "jpeg"), "jpeg")
         XCTAssertEqual(imageFilenameExtension(for: "com.example.unknown", fallback: "jpeg"), "jpeg")
+    }
+
+    func testRelatedIdentifiersKeepDistinctExtensions() {
+        XCTAssertEqual(imageFilenameExtension(for: "public.heic", fallback: "bin"), "heic")
+        XCTAssertEqual(imageFilenameExtension(for: "public.heif", fallback: "bin"), "heif")
+        XCTAssertEqual(imageFilenameExtension(for: "public.heics", fallback: "bin"), "heics")
+        XCTAssertEqual(imageFilenameExtension(for: "com.sony.raw-image", fallback: "bin"), "srf")
+        XCTAssertEqual(imageFilenameExtension(for: "com.sony.sr2-raw-image", fallback: "bin"), "sr2")
+        XCTAssertEqual(imageFilenameExtension(for: "com.sony.axr-raw-image", fallback: "bin"), "axr")
+    }
+
+    func testUnknownIdentifierReturnsUnmodifiedCallerFallback() {
+        XCTAssertEqual(imageFilenameExtension(for: "", fallback: ""), "")
+        XCTAssertEqual(imageFilenameExtension(for: "public.unknown", fallback: "Custom"), "Custom")
     }
 }

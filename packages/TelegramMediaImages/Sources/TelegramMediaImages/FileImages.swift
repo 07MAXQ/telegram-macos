@@ -1,3 +1,4 @@
+import ImageImportPolicy
 import ImageDecodeXPC
 import Foundation; import LoomCore
 import SwiftSignalKit

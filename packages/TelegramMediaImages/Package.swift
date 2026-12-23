@@ -21,6 +21,8 @@ let package = Package(
         .package(name: "Loom", path: "../Loom"),
     ],
     targets: [
+        .target(name: "ImageImportPolicy"),
+        .testTarget(name: "ImageImportPolicyTests", dependencies: ["ImageImportPolicy"]),
         .target(name: "ImageBoxBlur"),
         .testTarget(name: "ImageBoxBlurTests", dependencies: ["ImageBoxBlur"]),
         .target(name: "VideoThumbnailTiming"),
@@ -30,6 +32,7 @@ let package = Package(
             name: "TelegramMediaImages",
             dependencies: [
                 "ImageBoxBlur",
+                "ImageImportPolicy",
                 "VideoThumbnailTiming",
                 .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "TelegramTheme", package: "TelegramTheme"),

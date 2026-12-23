@@ -51,6 +51,7 @@ SUITES = [
     {"package": "ColorPalette", "suite": "ColorPaletteTests", "submodules": []},
     {"package": "NumberPluralization", "suite": "NumberPluralizationTests", "submodules": []},
     {"package": "ChatModeTypes", "suite": "PreviewRangesTests", "submodules": [], "optimized": False},
+    {"package": "TelegramMediaImages", "suite": "ImageImportPolicyTests", "submodules": []},
     {"package": "TelegramMediaImages", "suite": "VideoThumbnailTimingTests", "submodules": [], "optimized": False},
     {"package": "LottiePlayer", "suite": "LottieFrameStorageTests", "submodules": []},
     {"package": "ModelPreviewUI", "suite": "ModelPreviewPolicyTests", "submodules": [], "optimized": False},
