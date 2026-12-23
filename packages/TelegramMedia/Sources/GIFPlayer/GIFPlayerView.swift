@@ -254,12 +254,7 @@ final class GIFRetryGate {
     }
 }
 
-enum GIFFrameOutput {
-    case value(CMSampleBuffer?)
-    case waiting
-    case end
-    case failed
-}
+typealias GIFFrameOutput = GIFFrameStep<CMSampleBuffer>
 
 protocol GIFPlaybackSource: AnyObject {
     var duration: CMTime { get }
@@ -370,45 +365,30 @@ func feedPlayback(_ playback: GIFPlaybackState, layer: any GIFDisplayTarget, que
         }
         layer.flush()
     }
-    var restarted = false
-    while true {
-        while !playback.ended, layer.isReadyForMoreMediaData {
-            var next = source.takeNextFrame()
-            if case .waiting = next {
-                _ = playback.waitingForData.swap(true)
-                next = source.takeNextFrame()
+    let ok = GIFFramePump.drain(
+        ready: { !playback.ended && layer.isReadyForMoreMediaData },
+        take: source.takeNextFrame,
+        setWaiting: { _ = playback.waitingForData.swap($0) },
+        received: { sampleBuffer in
+            playback.needsRewind = true
+            if let sampleBuffer {
+                _ = playback.scale?.swap(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).timescale)
+                layer.enqueue(sampleBuffer)
+                if let mirror = playback.mirror, mirror.isReadyForMoreMediaData { mirror.enqueue(sampleBuffer) }
             }
-            switch next {
-            case let .value(sampleBuffer):
-                _ = playback.waitingForData.swap(false)
-                playback.needsRewind = true
-                if let sampleBuffer {
-                    _ = playback.scale?.swap(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).timescale)
-                    layer.enqueue(sampleBuffer)
-                    if let mirror = playback.mirror, mirror.isReadyForMoreMediaData { mirror.enqueue(sampleBuffer) }
-                }
-            case .waiting: return
-            case .end:
-                _ = playback.waitingForData.swap(false)
-                playback.needsRewind = true
-                playback.clock.finishDecoding()
-            case .failed:
-                _ = playback.waitingForData.swap(false)
-                failure()
-                return
-            }
-        }
-        if !restarted, playback.clock.readyToLoop {
-            guard restartPlayback(playback, source: source, layer: layer, queue: queue) else {
-                failure()
-                return
-            }
-            restarted = true
+        },
+        finish: {
+            playback.needsRewind = true
+            playback.clock.finishDecoding()
+        },
+        readyToLoop: { playback.clock.readyToLoop },
+        restart: {
+            guard restartPlayback(playback, source: source, layer: layer, queue: queue) else { return false }
             layer.flush()
-            continue
+            return true
         }
-        return
-    }
+    )
+    if !ok { failure() }
 }
 
 func startGIFTimebase(_ requested: CMTimebase?, needsRewind: inout Bool, seek: (CMTime) -> Void) -> CMTimebase? {
