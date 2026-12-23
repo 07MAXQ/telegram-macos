@@ -4,6 +4,8 @@ import PackageDescription
 
 let loopTargets: [Target] = [
     .target(name: "GIFTiming", path: "GIFTiming"),
+    .target(name: "MediaAssetRouting", path: "MediaAssetRouting"),
+    .testTarget(name: "MediaAssetRoutingTests", dependencies: ["MediaAssetRouting"]),
     .target(name: "WallpaperCacheCore", path: "WallpaperCacheCore"),
     .testTarget(name: "WallpaperCacheCoreTests", dependencies: ["WallpaperCacheCore"]),
     .testTarget(name: "GIFTimingTests", dependencies: ["GIFTiming"]),
@@ -69,7 +71,7 @@ let package = Package(
         .target(
             name: "TelegramMedia",
             dependencies: [
-                "GIFTiming", "WallpaperCacheCore",
+                "GIFTiming", "MediaAssetRouting", "WallpaperCacheCore",
                 "AudioFeatureExtraction",
                 "InAppVideoServices",
                 "TGGifConverter",
