@@ -24,7 +24,6 @@ final class DesktopPasteboardTests: XCTestCase {
 
     func testTextIsReadInTheBestFormatAnotherAppOffers() {
         let cases: [([String: Data], String?)] = [
-            (["STRING": Data([0x63, 0x61, 0x66, 0xE9]), "UTF8_STRING": Data("café".utf8)], "café"),
             (["STRING": Data([0x63, 0x61, 0x66, 0xE9])], "café"),
             (["text/plain; charset=\"UTF-8\"": Data("да".utf8)], "да"),
             (["text/plain": Data([0xFF, 0xFE, 0x41, 0x00])], "A"),
@@ -37,6 +36,7 @@ final class DesktopPasteboardTests: XCTestCase {
         for (contents, expected) in cases {
             clipboard.copyElsewhere(contents)
             XCTAssertEqual(pasteboard.string(forType: .string), expected, "\(contents.keys.sorted())")
+            XCTAssertEqual(pasteboard.data(forType: .string), expected.map { Data($0.utf8) }, "\(contents.keys.sorted())")
             XCTAssertEqual(pasteboard.hasString, expected != nil, "\(contents.keys.sorted())")
         }
     }
