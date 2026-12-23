@@ -52,6 +52,7 @@ FILES = {
 PACKAGES = REPO / "packages"
 PORTABLE = {
     "AlbumGeometry": PACKAGES / "ChatCore/Sources/AlbumGeometry",
+    "FolderIconRules": PACKAGES / "LocalAnimations/Sources/FolderIconRules",
     "ClientDownloads/ChatPhotoBatchWriter.swift": PACKAGES / "ChatUI/Sources/ChatUI/ChatPhotoBatchWriter.swift",
     **{name: PACKAGES / "PlatformServices/Sources" / name for name in ("PlatformServices", "PlatformLinux", "PlatformWindows")},
     "IsolatedProcessNative": PACKAGES / "PlatformIsolation/Sources/IsolatedProcessNative",

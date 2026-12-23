@@ -2,6 +2,12 @@
 
 import PackageDescription
 
+let portableTargets: [Target] = [
+    .target(name: "FolderIconRules"),
+    .testTarget(name: "FolderIconRulesTests", dependencies: ["FolderIconRules"]),
+]
+
+#if os(macOS)
 let package = Package(
     name: "LocalAnimations",
     platforms: [.macOS(.v10_13)],
@@ -17,10 +23,11 @@ let package = Package(
         .package(name: "TelegramContext", path: "../TelegramContext"),
         .package(name: "TelegramTheme", path: "../TelegramTheme"),
     ],
-    targets: [
+    targets: portableTargets + [
         .target(
             name: "LocalAnimations",
             dependencies: [
+                "FolderIconRules",
                 .product(name: "ContentDigest", package: "BoundedInflate"),
                 .product(name: "LoomCore", package: "Loom"),
                 .product(name: "LoomUI", package: "Loom"),
@@ -38,3 +45,10 @@ let package = Package(
             path: "Tests/LocalAnimationsTests"),
     ]
 )
+#else
+let package = Package(
+    name: "LocalAnimations",
+    products: [.library(name: "FolderIconRules", targets: ["FolderIconRules"])],
+    targets: portableTargets
+)
+#endif
