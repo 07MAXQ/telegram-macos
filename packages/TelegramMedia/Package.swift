@@ -97,6 +97,7 @@ let package = Package(
             name: "TelegramMediaTests",
             dependencies: [
                 "TelegramMedia",
+                .product(name: "HLSPlayback", package: "HLSPlayback"),
                 .product(name: "ImageDecodeServer", package: "ImageDecodeXPC"),
                 .product(name: "LockdownMode", package: "LockdownMode"),
                 .product(name: "MediaDecodeServer", package: "MediaDecodeXPC"),

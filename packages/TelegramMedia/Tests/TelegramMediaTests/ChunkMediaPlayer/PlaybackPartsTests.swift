@@ -1,3 +1,4 @@
+import HLSPlayback
 import MediaDecodeXPC
 import Postbox
 import SwiftSignalKit
@@ -39,33 +40,6 @@ final class PlaybackPartsTests: XCTestCase {
         XCTAssertTrue(ChunkMediaPlayerV2.orderedPartsState(ordered) === ordered)
     }
 
-    func testBufferingThresholdsGapsOverlapsAndDeadlines() {
-        let shouldCases: [(Double, Bool, Double?, Double, Bool)] = [
-            (2, false, 5.5, 3.3, true), (1, false, 5.5, 5.49, true), (1, false, 5.5, 5.5, false),
-            (1, true, 5.5, 3.3, false), (1, false, nil, 3.3, false), (0.99, true, 5.5, 3.3, true), (0.99, false, 5.5, 6, true),
-        ]
-        for (ahead, started, deadline, now, exp) in shouldCases {
-            XCTAssertEqual(ChunkMediaPlayerV2.shouldBufferParts(playableDuration: ahead, minimumPlayableDuration: 1, hasStartedSinceSeek: started, startNotBefore: deadline, now: now), exp)
-        }
-        let first = part(0, 2), upcoming = part(2.375, 3.125), gapped = [part(0, 1), part(2, 4), part(4.5, 6), part(6.51, 8)]
-        let bufCases: [([ChunkMediaPlayerPart], Double, Double, Double?)] = [
-            ([first, part(2, 2.5)], 1.6, 0.9, 2.5), ([first, part(2, 3.5)], 2.4, 1.1, 3.5),
-            ([upcoming], 2, 0.75, 3.125), ([part(1, 2), upcoming], 2, 0.75, 3.125), ([part(1, 1.875), upcoming], 2, 0.75, 3.125),
-            ([upcoming, part(3.125, 3.375)], 2, 1, 3.375), ([part(0, 2), part(1, 3)], 0.5, 2.5, 3),
-            ([part(0, 4), part(1, 2), part(4, 6)], 0.5, 5.5, 6),
-            (gapped, 2.5, 3, 6), (gapped, 8, 0, 8), (gapped, 1.25, 0, 1), (gapped, 9, 0, nil), ([], 0, 0, nil),
-        ]
-        for (parts, at, expDur, expEnd) in bufCases {
-            let b = ChunkMediaPlayerV2.playableBuffer(parts, at: at)
-            XCTAssertEqual(b.duration, expDur, accuracy: 0.000001)
-            if let expEnd { XCTAssertEqual(b.end ?? -1, expEnd, accuracy: 0.000001) } else { XCTAssertNil(b.end) }
-        }
-        XCTAssertTrue(ChunkMediaPlayerV2.shouldBufferParts(playableDuration: 0.9, minimumPlayableDuration: 1, hasStartedSinceSeek: false, startNotBefore: nil, now: 0))
-        XCTAssertFalse(ChunkMediaPlayerV2.shouldBufferParts(playableDuration: 1.1, minimumPlayableDuration: 1, hasStartedSinceSeek: true, startNotBefore: nil, now: 0))
-        XCTAssertTrue(ChunkMediaPlayerV2.shouldBufferParts(playableDuration: 0.75, minimumPlayableDuration: 1, hasStartedSinceSeek: true, startNotBefore: nil, now: 0))
-        XCTAssertFalse(ChunkMediaPlayerV2.shouldBufferParts(playableDuration: 1, minimumPlayableDuration: 1, hasStartedSinceSeek: true, startNotBefore: nil, now: 0))
-    }
-
     func testReaderUpdatesAndSoundDiscovery() {
         let first = part(0, 2), next = part(2, 4), repl = part(2, 4)
         let clipped = ChunkMediaPlayerPart(startTime: 2, clippedStartTime: 2.25, endTime: 4, content: next.content, codecName: next.codecName, offsetTime: next.offsetTime)
@@ -99,51 +73,19 @@ final class PlaybackPartsTests: XCTestCase {
         XCTAssertTrue(s.parts.isEmpty)
     }
 
-    func testSelectionReuseSeekTailAndOverlapClipping() throws {
-        let reuse = [part(0, 2), part(1, 1.5), part(1.75, 4), part(4, 6), part(6.75, 8), part(12, 14)]
-        var prev: ChunkMediaPlayerV2.PlaybackSelection?
-        func compare(_ t: Double, playing: Bool) {
-            let sel = ChunkMediaPlayerV2.playbackParts(reuse, at: t, isPlaying: playing, previous: prev)
-            let fresh = ChunkMediaPlayerV2.playbackParts(reuse, at: t, isPlaying: playing)
-            XCTAssertEqual(sel.parts.map(\.id), fresh.parts.map(\.id))
-            XCTAssertEqual(sel.parts.map(\.clippedStartTime), fresh.parts.map(\.clippedStartTime))
-            prev = sel
-        }
-        compare(1, playing: true); let cachedClip = try XCTUnwrap(prev?.parts.last)
-        compare(1.25, playing: true); XCTAssertTrue(prev?.parts.last === cachedClip)
-        for playing in [true, false, true] {
-            for b in [0.0, 1.5, 2.5, 3.5, 4.5, 6.25, 6.5, 8.5, 11.5, 14.5, 2.5, 1.5] {
-                for t in [b.nextDown, b, b.nextUp] { compare(t, playing: playing) }
-            }
-        }
-        compare(1, playing: true); compare(1, playing: false); compare(1, playing: true)
-
-        let p0 = part(0, 2), p1 = part(2, 4)
-        for playing in [false, true] {
-            let cached = ChunkMediaPlayerV2.playbackParts([p0], at: 1.8, isPlaying: playing)
-            for target in [2.0, 2.18] {
-                let old = ChunkMediaPlayerV2.playbackParts([p0], at: target, isPlaying: playing, previous: cached)
-                XCTAssertEqual(old.parts.map(\.id), [p0.id])
-                let waiting = old.forSeek(to: target, duration: 30); XCTAssertTrue(waiting.parts.isEmpty)
-                XCTAssertEqual(ChunkMediaPlayerV2.playbackParts([p0], at: 1.95, isPlaying: playing, previous: waiting).parts.map(\.id), [p0.id])
-                XCTAssertTrue(ChunkMediaPlayerV2.playbackParts([p0, p1], at: target, isPlaying: playing).forSeek(to: target, duration: 30).parts.last === p1)
-                XCTAssertTrue(old.forSeek(to: target, duration: 2.2).parts.last === p0)
-                XCTAssertTrue(old.forSeek(to: target, duration: 0).parts.last === p0)
-            }
-            XCTAssertTrue(cached.forSeek(to: 2.0.nextDown, duration: 30).parts.last === p0)
-        }
-
+    func testClippingPreservesNativePartMetadata() throws {
         let first = part(0, 2), second = part(1.75, 4), third = part(4, 6, clipped: 5)
-        let clipParts = [first, part(1, 1.5), second, third, part(7, 9)]
-        for (t, playing, ids) in [(1.0, false, [first.id]), (1.0, true, [first.id, second.id]), (1.5, false, [first.id, second.id]), (2.5, false, [second.id]), (5.0, true, [third.id]), (10.0, true, [])] {
-            XCTAssertEqual(ChunkMediaPlayerV2.playbackParts(clipParts, at: t, isPlaying: playing).parts.map(\.id), ids)
-        }
-        let adv = ChunkMediaPlayerV2.playbackParts(clipParts, at: 1.5, isPlaying: true).parts
-        XCTAssertEqual(adv.map(\.id), [first.id, second.id, third.id]); XCTAssertTrue(adv.first === first)
-        let clipped = try XCTUnwrap(adv.dropFirst().first)
-        XCTAssertEqual(clipped.clippedStartTime, 2); XCTAssertEqual(clipped.offsetTime, second.offsetTime)
-        XCTAssertEqual(clipped.codecName, second.codecName); XCTAssertTrue(clipped.content === second.content)
-        XCTAssertNil(adv.last?.clippedStartTime); XCTAssertNil(second.clippedStartTime); XCTAssertEqual(third.clippedStartTime, 5)
+        let parts = ChunkMediaPlayerV2.partSelection.select([first, second, third], at: 1.5, isPlaying: true).parts
+        XCTAssertEqual(parts.map(\.id), [first.id, second.id, third.id])
+        XCTAssertTrue(parts.first === first)
+        let clipped = try XCTUnwrap(parts.dropFirst().first)
+        XCTAssertEqual(clipped.clippedStartTime, 2)
+        XCTAssertEqual(clipped.offsetTime, second.offsetTime)
+        XCTAssertEqual(clipped.codecName, second.codecName)
+        XCTAssertTrue(clipped.content === second.content)
+        XCTAssertNil(parts.last?.clippedStartTime)
+        XCTAssertNil(second.clippedStartTime)
+        XCTAssertEqual(third.clippedStartTime, 5)
     }
 
     func testIsolatedReaderClosesStreamAndReportsMissingTrackOnReadFailure() throws {

@@ -1,5 +1,6 @@
 import LottiePlayer
 import Foundation
+import HLSPlayback
 import AVFoundation
 import TelegramCore
 import SwiftSignalKit
@@ -194,7 +195,10 @@ public final class ChunkMediaPlayerV2 {
             self.playbackSelection = nil
         }
     }
-    private var playbackSelection: PlaybackSelection?
+    static let partSelection = HLSPartSelection<ChunkMediaPlayerPart>(start: \.startTime, clippedStart: \.clippedStartTime, end: \.endTime) { part, start in
+        ChunkMediaPlayerPart(startTime: part.startTime, clippedStartTime: start, endTime: part.endTime, content: part.content, codecName: part.codecName, offsetTime: part.offsetTime)
+    }
+    private var playbackSelection: HLSPartSelection<ChunkMediaPlayerPart>.Selection?
     private var playbackReaders = PlaybackReaders()
     private lazy var loadedPartsMediaData = QueueLocalObject(queue: self.dataQueue, generate: { LoadedPartsMediaData() })
     private var hasSound: Bool?
@@ -413,72 +417,6 @@ public final class ChunkMediaPlayerV2 {
         return state
     }
 
-    struct PlaybackSelection {
-        let parts: [ChunkMediaPlayerPart]
-        let isPlaying: Bool
-        let validFrom: Double
-        let validUntil: Double
-
-        func forSeek(to target: Double, duration: Double) -> PlaybackSelection {
-            guard let end = parts.last?.endTime, end <= target, end < duration - 0.5 else { return self }
-            return PlaybackSelection(parts: [], isPlaying: isPlaying, validFrom: target, validUntil: validUntil)
-        }
-    }
-
-    static func playbackParts(_ parts: [ChunkMediaPlayerPart], at timestamp: Double, isPlaying: Bool, previous: PlaybackSelection? = nil) -> PlaybackSelection {
-        if let previous, previous.isPlaying == isPlaying, timestamp >= previous.validFrom, timestamp < previous.validUntil {
-            return previous
-        }
-        var selected: [ChunkMediaPlayerPart] = []
-        var validUntil = Double.infinity
-        var earliestStart = 0.0
-        for part in parts {
-            let start = max(earliestStart, part.startTime)
-            guard start < part.endTime, timestamp < part.endTime + 0.5 else { continue }
-            let isAhead = timestamp < start - 0.5
-            if isAhead {
-                validUntil = min(validUntil, start - 0.5)
-                guard isPlaying, let last = selected.last, start <= last.endTime + 0.5 else { break }
-            }
-
-            validUntil = min(validUntil, part.endTime + 0.5)
-            let clipped = start == part.startTime ? nil : start
-            if clipped == part.clippedStartTime {
-                selected.append(part)
-            } else {
-                selected.append(ChunkMediaPlayerPart(startTime: part.startTime, clippedStartTime: clipped, endTime: part.endTime, content: part.content, codecName: part.codecName, offsetTime: part.offsetTime))
-            }
-            if isAhead { break }
-            earliestStart = part.endTime
-        }
-        return PlaybackSelection(parts: selected, isPlaying: isPlaying, validFrom: timestamp, validUntil: validUntil)
-    }
-
-    static func playableBuffer(_ parts: [ChunkMediaPlayerPart], at timestamp: Double) -> (duration: Double, end: Double?) {
-        var duration = 0.0
-        var end: Double?
-        for part in parts {
-            guard part.startTime < part.endTime, timestamp < part.endTime + 0.5 else { continue }
-            if let end, end > timestamp {
-                if part.startTime > end + 0.5 { break }
-                guard part.endTime > end else { continue }
-                duration += part.endTime - max(end, part.startTime)
-            } else {
-                if part.startTime > timestamp + 0.5 { break }
-                guard part.endTime > (end ?? 0) else { continue }
-                duration = max(0, part.endTime - max(timestamp, part.startTime))
-            }
-            end = part.endTime
-        }
-        return (duration, end)
-    }
-
-    static func shouldBufferParts(playableDuration: Double, minimumPlayableDuration: Double, hasStartedSinceSeek: Bool, startNotBefore: Double?, now: @autoclosure () -> Double) -> Bool {
-        if playableDuration < minimumPlayableDuration { return true }
-        guard !hasStartedSinceSeek, let startNotBefore else { return false }
-        return now() < startNotBefore
-    }
-
     private func setHasSound(_ hasSound: Bool) {
         let hadSound = self.hasSound == true
         self.hasSound = hasSound
@@ -646,9 +584,9 @@ public final class ChunkMediaPlayerV2 {
         
         switch self.partsState.content {
         case let .parts(partsStateParts):
-            var selection = Self.playbackParts(partsStateParts, at: timestampSeconds, isPlaying: self.isPlaying, previous: self.playbackSelection)
+            var selection = Self.partSelection.select(partsStateParts, at: timestampSeconds, isPlaying: self.isPlaying, previous: self.playbackSelection)
             if let target = self.pendingVideoFrameTimestamp {
-                selection = selection.forSeek(to: target, duration: duration)
+                selection = Self.partSelection.forSeek(selection, to: target, duration: duration)
             }
             self.playbackSelection = selection
             let validParts = selection.parts
@@ -671,11 +609,11 @@ public final class ChunkMediaPlayerV2 {
             if readersChanged {
                 self.updatePartReaders()
             }
-            let playable = Self.playableBuffer(partsStateParts, at: timestampSeconds)
+            let playable = Self.partSelection.playableBuffer(partsStateParts, at: timestampSeconds)
             if let end = playable.end, end >= duration - 0.5 {
                 isBuffering = false
             } else {
-                isBuffering = Self.shouldBufferParts(
+                isBuffering = Self.partSelection.shouldBuffer(
                     playableDuration: playable.duration,
                     minimumPlayableDuration: self.minimumPlayableDuration,
                     hasStartedSinceSeek: self.hasStartedSinceSeek,
