@@ -17,6 +17,11 @@ final class VideoExportTimelineTests: XCTestCase {
         XCTAssertEqual(decodeTimes([0, 12000, 6000, 3000, 9000], probe: 5), [-6000, -3000, 0, 3000, 6000])
     }
 
+    func testRepeatedPresentationTimesDoNotInflateReorderDepth() {
+        XCTAssertEqual(decodeTimes([0, 0, 3000, 6000], probe: 4), [0, 1, 3000, 6000])
+        XCTAssertEqual(decodeTimes([0, 9000, 3000, 3000, 6000], probe: 5), [-3000, 0, 3000, 3001, 6000])
+    }
+
     func testDecodeTimesAlwaysGrowWhenReorderingStartsAfterTheProbe() {
         let times = decodeTimes([0, 3000, 6000, 18000, 9000, 12000, 15000], probe: 3)
         XCTAssertEqual(times, [0, 3000, 6000, 18000, 18001, 18002, 18003])

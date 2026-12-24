@@ -17,9 +17,10 @@ public struct VideoExportTimeline {
 
     public mutating func resolve(presentationTimes: [Int64]) {
         guard reorderDepth == nil else { return }
-        let sorted = presentationTimes.sorted()
-        reorderDepth = presentationTimes.enumerated().map { $0.offset - (sorted.firstIndex(of: $0.element) ?? 0) }.reduce(0, max)
-        firstTime = sorted.first ?? 0
+        // A stable sort gives equal timestamps distinct presentation ranks in packet order.
+        let sorted = presentationTimes.indices.sorted { presentationTimes[$0] < presentationTimes[$1] }
+        reorderDepth = sorted.enumerated().map { $0.element - $0.offset }.reduce(0, max)
+        firstTime = sorted.first.map { presentationTimes[$0] } ?? 0
     }
 
     public mutating func decodeTime(presentationTime: Int64) -> Int64 {
