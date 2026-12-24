@@ -87,16 +87,16 @@ package struct ButtonRowLayout {
     }
 
     package static func nearestIndex(to point: CGPoint, in frames: [CGRect]) -> Int? {
-        var best = frames.indices.first
+        var best: Int?
         var bestDistance = CGFloat.greatestFiniteMagnitude
-        for (index, rect) in frames.enumerated() {
+        for (index, rect) in frames.enumerated() where rect.size.width > 0 && rect.size.height > 0 {
             let x = point.x - rect.origin.x
             let y = point.y - rect.origin.y
             if x >= 0, x < rect.size.width, y >= 0, y < rect.size.height { return index }
             let dx = max(-x, 0, x - rect.size.width)
             let dy = max(-y, 0, y - rect.size.height)
             let distance = dx * dx + dy * dy
-            if distance < bestDistance {
+            if best == nil || distance < bestDistance {
                 best = index
                 bestDistance = distance
             }

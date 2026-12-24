@@ -36,6 +36,19 @@ struct ButtonRowLayoutTests {
         #expect(ButtonRowLayout.nearestIndex(to: NSMakePoint(frames[3].origin.x + 1, 90), in: frames) == 3)
     }
 
+    @Test(arguments: [false, true])
+    func nearestTargetSkipsCollapsedButtons(rtl: Bool) {
+        let result = layout.pack(count: 4, alignment: .justify, width: 8, isRTL: rtl) { _ in
+            (false, 0)
+        } measure: { index, maximum, _ in
+            (index, maximum, false)
+        }
+        let point = CGPoint(x: 4, y: 16)
+        #expect(ButtonRowLayout.nearestIndex(to: point, in: result.frames) == 3)
+        #expect(ButtonRowLayout.nearestIndex(to: point, in: Array(result.frames.prefix(3))) == nil)
+        #expect(ButtonRowLayout.nearestIndex(to: point, in: [CGRect(x: 0, y: 16, width: 8, height: 0), result.frames[3]]) == 1)
+    }
+
     @Test func truncationAndBadgeReserve() {
         var limits = [CGFloat]()
         let result = layout.pack(count: 3, alignment: .left, width: 80, isRTL: false) { index in
