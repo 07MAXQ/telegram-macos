@@ -55,6 +55,7 @@ let platform = Target.Dependency.product(name: "PlatformServices", package: "Pla
 let macOnly: Set<String> = ["DocumentNative", "DocumentServer", "DocumentXPCTests"]
 package.dependencies.removeAll { ["PlatformMac", "Svg", "SwiftMath", "libphonenumber"].contains($0.name) }
 package.dependencies.append(.package(name: "PlatformIsolation", path: "../PlatformIsolation"))
+package.dependencies.append(.package(name: "Strings", path: "../Strings"))
 package.targets.removeAll { macOnly.contains($0.name) }
 for target in package.targets where target.name == "DocumentXPC" {
     target.linkerSettings = nil
@@ -66,7 +67,7 @@ for target in package.targets where target.name == "DocumentXPC" {
         }
     }
 }
-package.targets.append(.target(name: "DocumentPortableServer", dependencies: ["DocumentImportCore", "DocumentMessages", "DocumentXPC", platform]))
+package.targets.append(.target(name: "DocumentPortableServer", dependencies: ["DocumentImportCore", "DocumentMessages", "DocumentXPC", platform, .product(name: "PhoneNumbers", package: "Strings")]))
 package.products = package.targets.filter { $0.type == .regular }.map { .library(name: $0.name, targets: [$0.name]) }
 package.products += services.map { .executable(name: $0, targets: [$0]) }
 package.targets += services.map { .executableTarget(name: $0, dependencies: ["DocumentPortableServer", "DocumentXPC", process]) }
