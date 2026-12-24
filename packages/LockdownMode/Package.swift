@@ -2,7 +2,25 @@
 
 import PackageDescription
 
-let package = Package(
+#if os(macOS)
+let portableOnly = Context.environment["LOOM_PORTABLE"] == "1"
+#else
+let portableOnly = true
+#endif
+
+let package: Package
+if portableOnly {
+    // Build the same particle simulation as the Mac dialogs, without their renderer or app dependencies.
+    package = Package(
+        name: "LockdownMode",
+        targets: [
+            .target(name: "LockdownDialogs", path: "Sources/LockdownDialogs/ConfirmationParticles"),
+            .testTarget(name: "LockdownDialogsTests", dependencies: ["LockdownDialogs"],
+                        path: "Tests/LockdownDialogsTests/ConfirmationParticles"),
+        ]
+    )
+} else {
+package = Package(
     name: "LockdownMode",
     platforms: [.macOS(.v10_13)],
     products: [
@@ -49,3 +67,4 @@ let package = Package(
             path: "Tests/LockdownDialogsTests"),
     ]
 )
+}
