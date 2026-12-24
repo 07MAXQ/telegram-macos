@@ -15,6 +15,18 @@ final class RecognitionOverlayTests: XCTestCase {
         XCTAssertNil(RecognitionOverlay.normalizedPoint(.zero, in: .zero, flipped: true))
     }
 
+    func testOffsetBoundsKeepTheSameImageCoordinates() {
+        for origin in [CGPoint(x: 200, y: -50), CGPoint(x: -200, y: 50)] {
+            let bounds = CGRect(origin: origin, size: CGSize(width: 120, height: 80))
+            let point = CGPoint(x: origin.x + 30, y: origin.y + 20)
+            XCTAssertEqual(RecognitionOverlay.normalizedPoint(point, in: bounds, flipped: false), CGPoint(x: 0.25, y: 0.25))
+            XCTAssertEqual(RecognitionOverlay.normalizedPoint(point, in: bounds, flipped: true), CGPoint(x: 0.25, y: 0.75))
+            XCTAssertEqual(RecognitionOverlay.normalizedPoint(origin, in: bounds, flipped: true), CGPoint(x: 0, y: 1))
+            XCTAssertNil(RecognitionOverlay.normalizedPoint(CGPoint(x: origin.x + 120, y: origin.y + 20), in: bounds, flipped: true))
+            XCTAssertNil(RecognitionOverlay.normalizedPoint(CGPoint(x: origin.x + 30, y: origin.y + 80), in: bounds, flipped: false))
+        }
+    }
+
     func testRangesCountUTF16WithoutInterveningSeparators() {
         let request = RecognitionOverlay.request(["A😀", "", "e\u{301}", "字"])
         XCTAssertEqual(request.text, "A😀e\u{301}字")

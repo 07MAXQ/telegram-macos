@@ -3,11 +3,9 @@ import Foundation
 package enum RecognitionOverlay {
     package static func normalizedPoint(_ point: CGPoint, in bounds: CGRect, flipped: Bool) -> CGPoint? {
         let size = bounds.size
-        guard size.width > 0, size.height > 0,
-              point.x >= bounds.origin.x, point.x < bounds.origin.x + size.width,
-              point.y >= bounds.origin.y, point.y < bounds.origin.y + size.height else { return nil }
-        let y = flipped ? size.height - point.y : point.y
-        return CGPoint(x: point.x / size.width, y: y / size.height)
+        let x = point.x - bounds.origin.x, y = point.y - bounds.origin.y
+        guard x >= 0, x < size.width, y >= 0, y < size.height else { return nil }
+        return CGPoint(x: x / size.width, y: (flipped ? size.height - y : y) / size.height)
     }
 
     package static func request(_ blocks: [String]) -> (text: String, ranges: [Range<Int>]) {
