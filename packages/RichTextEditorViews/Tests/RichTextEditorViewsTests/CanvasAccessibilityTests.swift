@@ -38,6 +38,15 @@ final class CanvasAccessibilityTests: XCTestCase {
         }
     }
 
+    func testSelectedTextMatchesTheAccessibleValueAcrossParagraphs() {
+        let v = canvas(["A😀", "", "🚀B"])
+        let range = NSRange(location: 1, length: 6)
+        v.view.setAccessibilitySelectedTextRange(range)
+        XCTAssertEqual(v.view.accessibilitySelectedTextRange(), range)
+        XCTAssertEqual(v.view.accessibilitySelectedText(), "😀\n\n🚀")
+        XCTAssertEqual(v.view.accessibilitySelectedText(), v.view.accessibilityString(for: range))
+    }
+
     func testLinesFollowParagraphs() {
         let v = canvas(["One", "Two words", "Three"])
         XCTAssertEqual(v.view.accessibilityLine(for: 0), 0)

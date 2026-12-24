@@ -12,6 +12,15 @@ final class AccessibilityTextMapTests: XCTestCase {
         XCTAssertEqual(map.characterRange(forGlobal: 18), NSRange(location: 10, length: 0))
     }
 
+    func testSelectedTextIncludesFlattenedParagraphSeparators() {
+        let map = AccessibilityTextMap(regions: [(4, "A😀"), (12, ""), (18, "🚀B")])
+        let selection = map.selection(forGlobal: 20, 5)
+        XCTAssertEqual(selection.range, NSRange(location: 1, length: 6))
+        XCTAssertEqual(selection.text, "😀\n\n🚀")
+        XCTAssertEqual(map.selection(forGlobal: 12, 12).text, "")
+        XCTAssertEqual(map.selection(forGlobal: 7, 12).text, "\n")
+    }
+
     func testParagraphSeparatorsAndSelectionUseFlatUTF16Offsets() {
         let map = AccessibilityTextMap(regions: [(4, "😀"), (12, ""), (18, "B")])
         XCTAssertEqual(map.text, "😀\n\nB")

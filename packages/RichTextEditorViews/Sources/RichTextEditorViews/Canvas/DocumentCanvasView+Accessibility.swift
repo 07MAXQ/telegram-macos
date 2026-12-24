@@ -8,10 +8,11 @@ extension DocumentCanvasSession {
 
     var accessibility: LoomEditorAccessibility {
         let map = accessibilityTextMap
+        let selection = map.selection(forGlobal: selFrom, selTo)
         return LoomEditorAccessibility(label: explicitAccessibilityLabel ?? editorLocalized("RichTextEditor.Accessibility.Label", "Text Editor"),
                                        placeholder: placeholderDraws(forAccessibility: true).first?.text,
-                                       value: map.text, selection: map.flatRange(forGlobal: selFrom, selTo),
-                                       selectedText: text(inGlobalRange: selFrom, selTo),
+                                       value: map.text, selection: selection.range,
+                                       selectedText: selection.text,
                                        lines: map.lines)
     }
 

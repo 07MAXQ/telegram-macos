@@ -35,6 +35,11 @@ package struct AccessibilityTextMap {
         return NSRange(location: start, length: flatIndex(forGlobal: max(from, to)) - start)
     }
 
+    package func selection(forGlobal from: Int, _ to: Int) -> (range: NSRange, text: String) {
+        let range = flatRange(forGlobal: from, to)
+        return (range, (text as NSString).substring(with: range))
+    }
+
     package func characterRange(forGlobal global: Int) -> NSRange {
         let index = flatIndex(forGlobal: global)
         let string = text as NSString
