@@ -27,6 +27,7 @@ final class ExportJsonWriterTests: XCTestCase {
         XCTAssertEqual(messages.map { $0["text"] as? String }, ["", large])
     }
 
+    #if os(macOS)
     func testLinkPreviewPhotoPathStartsAtTheChatFolder() {
         let render = ExportMediaRender.webpage(siteName: nil, title: nil, text: nil, url: nil, photo: "webpage_thumbs/a.jpg", accent: nil)
         let json = ChatExportRun.jsonMedia(render, prefix: "chats/0000_A/")
@@ -51,6 +52,8 @@ final class ExportJsonWriterTests: XCTestCase {
         }
     }
 
+    #endif
+
     func testLargeMultibyteStringKeepsItsExactBytes() throws {
         let directory = makeDirectory()
         let text = String(repeating: "Ж字🌍é", count: 200_000)
@@ -63,7 +66,12 @@ final class ExportJsonWriterTests: XCTestCase {
 
     func testInterruptedPartialWritesKeepEveryByteInOrder() throws {
         var action = sigaction()
+        #if os(Linux)
+        action.__sigaction_handler.sa_handler = { _ in }
+        #else
         action.__sigaction_u.__sa_handler = { _ in }
+        #endif
+        sigemptyset(&action.sa_mask)
         var previous = sigaction()
         XCTAssertEqual(sigaction(SIGURG, &action, &previous), 0)
         defer { sigaction(SIGURG, &previous, nil) }

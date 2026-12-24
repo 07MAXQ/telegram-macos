@@ -113,13 +113,16 @@ final class ExportJsonWriter {
 
 extension FileHandle {
     func writeUTF8(_ string: String) throws {
-        var pending = Array(string.utf8)
-        while !pending.isEmpty {
-            let written = Darwin.write(fileDescriptor, pending, pending.count)
-            if written > 0 {
-                pending.removeFirst(written)
-            } else if written == 0 || errno != EINTR {
-                throw NSError(domain: NSPOSIXErrorDomain, code: Int(written < 0 ? errno : EIO))
+        try Array(string.utf8).withUnsafeBytes { bytes in
+            guard let start = bytes.baseAddress else { return }
+            var offset = 0
+            while offset < bytes.count {
+                let written = Foundation.write(fileDescriptor, start + offset, bytes.count - offset)
+                if written > 0 {
+                    offset += written
+                } else if written == 0 || errno != EINTR {
+                    throw NSError(domain: NSPOSIXErrorDomain, code: Int(written < 0 ? errno : EIO))
+                }
             }
         }
     }
