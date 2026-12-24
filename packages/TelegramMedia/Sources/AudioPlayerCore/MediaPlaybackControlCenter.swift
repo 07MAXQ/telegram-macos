@@ -168,6 +168,7 @@ public final class MediaPlaybackControlCenter {
     }
 
     private func perform(_ command: PlatformMediaCommand) -> Bool {
+        guard (available ?? []).allows(command) else { return false }
         switch command {
         case .play: return play()
         case .pause: return pause()

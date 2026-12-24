@@ -210,6 +210,27 @@ final class MediaPlaybackControlCenterTests: XCTestCase {
         XCTAssertEqual(video.controlsUpdateCount, 2); XCTAssertTrue(center.available.contains(.previousTrack))
     }
 
+    func testQueuedCommandsRespectAvailabilityAtDelivery() {
+        let video = owner(); activate(video)
+        video.updateControlsAvaiability(nextEnabled: true, prevEnabled: true)
+        var calls: [String] = []
+        video.nextTrack = { calls.append("next"); return true }
+        video.prevTrack = { calls.append("previous"); return true }
+        video.seek = { calls.append("seek \($0)"); return true }
+        video.pause = { calls.append("pause"); return true }
+        XCTAssertTrue(center.send(.nextTrack))
+        XCTAssertTrue(center.send(.previousTrack))
+        XCTAssertTrue(center.send(.seek(7.5)))
+        XCTAssertTrue(center.send(.pause))
+        XCTAssertTrue(calls.isEmpty)
+
+        video.updateControlsAvaiability(nextEnabled: false, prevEnabled: true, seekEnabled: false)
+        let delivered = expectation(description: "queued commands drained")
+        DispatchQueue.main.async { delivered.fulfill() }
+        wait(for: [delivered], timeout: 5)
+        XCTAssertEqual(calls, ["previous", "pause"])
+    }
+
     func testCommandsReachTheOwnerOnTheMainThreadWithTheirPosition() {
         let video = owner(); activate(video)
         video.updateControlsAvaiability(nextEnabled: true, prevEnabled: true)
