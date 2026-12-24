@@ -31,4 +31,17 @@ final class SpokenTextTests: XCTestCase {
         inline.addAttribute(TextInputAttributes.embedded, value: NSNull(), range: NSMakeRange(5, ("🤡" as NSString).length))
         XCTAssertEqual(SpokenText.spokenText(inline), "1612 for sale")
     }
+
+    func testEmbeddedCurrencyIsNotSuppressedByPartOfAnotherWord() {
+        let icon = NSRange(location: 0, length: "🤡".utf16.count)
+        XCTAssertEqual(SpokenText.spokenText("🤡 100 in Canton", embedded: [(icon, "TON")]), "TON 100 in Canton")
+        XCTAssertEqual(SpokenText.spokenText("🤡 100 for Superstars", embedded: [(icon, "Stars")]), "Stars 100 for Superstars")
+        XCTAssertEqual(SpokenText.spokenText("🤡 100 tonality", embedded: [(icon, "TON")]), "TON 100 tonality")
+    }
+
+    func testExplicitCurrencyTextIsNotRepeated() {
+        let icon = NSRange(location: 0, length: "🤡".utf16.count)
+        XCTAssertEqual(SpokenText.spokenText("🤡 100 ton.", embedded: [(icon, "TON")]), "100 ton.")
+        XCTAssertEqual(SpokenText.spokenText("🤡 100TON", embedded: [(icon, "TON")]), "100TON")
+    }
 }

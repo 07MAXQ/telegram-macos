@@ -17,7 +17,7 @@ public enum SpokenText {
         let result = NSMutableString(string: string)
         var replaced = false
         for (range, spoken) in embedded.sorted(by: { $0.range.location > $1.range.location }) where NSMaxRange(range) <= result.length {
-            if let spoken, !string.localizedCaseInsensitiveContains(spoken) {
+            if let spoken, !spoken.isEmpty, !containsSpokenLabel(spoken, in: string) {
                 result.replaceCharacters(in: range, with: " \(spoken) ")
             } else {
                 result.replaceCharacters(in: range, with: "")
@@ -30,5 +30,14 @@ public enum SpokenText {
             text = text.replacingOccurrences(of: " *\n *", with: "\n", options: .regularExpression)
         }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func containsSpokenLabel(_ label: String, in string: String) -> Bool {
+        guard label.range(of: #"\A[\p{Latin}\p{M} ]+\z"#, options: .regularExpression) != nil else {
+            return string.localizedCaseInsensitiveContains(label)
+        }
+        let escaped = NSRegularExpression.escapedPattern(for: label)
+        return string.range(of: #"(?<![\p{Latin}\p{M}])"# + escaped + #"(?![\p{Latin}\p{M}])"#,
+                            options: [.regularExpression, .caseInsensitive]) != nil
     }
 }
