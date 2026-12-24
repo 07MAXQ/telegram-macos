@@ -1,4 +1,3 @@
-
 enum GalleryPlaybackReleaseDecision: Equatable {
     case release
     case releaseWhenHidden
@@ -17,26 +16,28 @@ func galleryPlaybackResumeTimestamp(timestamp: Double, duration: Double) -> Doub
 
 let galleryPlaybackEndTolerance: Double = 0.5
 
-enum GalleryPlaybackStoredPosition: Equatable {
+package enum GalleryPlaybackStoredPosition: Equatable {
     case keep
     case clear
     case save(Double)
 }
 
-func galleryPlaybackStoredPosition(timestamp: Double, duration: Double, isPlaying: Bool) -> GalleryPlaybackStoredPosition {
+package func galleryPlaybackStoredPosition(timestamp: Double, duration: Double, isPlaying: Bool) -> GalleryPlaybackStoredPosition {
     guard duration >= 10 else { return .keep }
     if timestamp >= duration - 5 { return .clear }
     return isPlaying ? .save(timestamp) : .keep
 }
 
-final class GalleryPlaybackRetention {
-    private(set) var resumeTimestamp: Double?
-    private(set) var isAppeared: Bool = false
+package final class GalleryPlaybackRetention {
+    package init() {}
+
+    package private(set) var resumeTimestamp: Double?
+    private var isAppeared: Bool = false
     private var releaseWhenHidden: Bool = false
 
     var isReleased: Bool { resumeTimestamp != nil }
 
-    func requestRelease(isLoaded: Bool, isPictureInPicture: Bool, isFullscreen: Bool, position: () -> (timestamp: Double, duration: Double), release: () -> Void) {
+    package func requestRelease(isLoaded: Bool, isPictureInPicture: Bool, isFullscreen: Bool, position: () -> (timestamp: Double, duration: Double), release: () -> Void) {
         switch galleryPlaybackReleaseDecision(isLoaded: isLoaded, isReleased: isReleased, isAppeared: isAppeared, isPictureInPicture: isPictureInPicture, isFullscreen: isFullscreen) {
         case .release:
             let current = position()
@@ -50,21 +51,21 @@ final class GalleryPlaybackRetention {
         }
     }
 
-    func appeared() {
+    package func appeared() {
         isAppeared = true
         releaseWhenHidden = false
     }
 
-    func disappeared() -> Bool {
+    package func disappeared() -> Bool {
         isAppeared = false
         let pending = releaseWhenHidden
         releaseWhenHidden = false
         return pending
     }
 
-    func cancelPendingRelease() { releaseWhenHidden = false }
+    package func cancelPendingRelease() { releaseWhenHidden = false }
 
-    func restore() -> Double? {
+    package func restore() -> Double? {
         defer { resumeTimestamp = nil }
         return resumeTimestamp
     }

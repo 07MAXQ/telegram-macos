@@ -1,4 +1,5 @@
 import Foundation; import TelegramCore
+import GalleryPlaybackRules
 
 import Postbox
 import SwiftSignalKit

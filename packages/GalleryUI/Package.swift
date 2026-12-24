@@ -2,7 +2,9 @@
 
 import PackageDescription
 
-let recognition: [Target] = [
+let portableTargets: [Target] = [
+    .target(name: "GalleryPlaybackRules"),
+    .testTarget(name: "GalleryPlaybackRulesTests", dependencies: ["GalleryPlaybackRules"]),
     .target(name: "GalleryRecognitionModel"),
     .testTarget(name: "GalleryRecognitionModelTests", dependencies: ["GalleryRecognitionModel"]),
 ]
@@ -50,11 +52,12 @@ package = Package(
         .package(name: "LoomTelegram", path: "../LoomTelegram"),
         .package(name: "InputView", path: "../InputView"), .package(name: "LoomAppKit", path: "../LoomAppKit"),
     ] + deps.map { .package(name: $0.0, path: $0.1) },
-    targets: recognition + [
+    targets: portableTargets + [
         .target(
             name: "GalleryUI",
             dependencies: [
                 "GalleryRecognitionModel",
+                "GalleryPlaybackRules",
                 .product(name: "LockdownDialogs", package: "LockdownMode"),
                 .product(name: "LockdownMode", package: "LockdownMode"),
                 .product(name: "LoomCore", package: "Loom"),
@@ -86,7 +89,7 @@ package = Package(
     ]
 )
 } else {
-package = Package(name: "GalleryUI", targets: recognition + [
+package = Package(name: "GalleryUI", targets: portableTargets + [
     .target(name: "GalleryUI", path: "Sources/GalleryUI/VideoCaptions",
             exclude: ["VideoCaptionTiming.swift", "VideoCaptionsAudioSource.swift", "VideoCaptionsController.swift"]),
     .testTarget(name: "GalleryUITests", dependencies: ["GalleryUI"], path: "Tests/GalleryUITests/VideoCaptions"),

@@ -1,4 +1,5 @@
 import TelegramCore
+import GalleryPlaybackRules
 import Postbox
 import SwiftSignalKit
 import LoomUI; import PlatformServices; import FoundationUtils

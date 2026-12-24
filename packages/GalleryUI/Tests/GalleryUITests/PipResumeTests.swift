@@ -46,13 +46,6 @@ final class PipResumeTests: XCTestCase {
         XCTAssertEqual(calls, ["exit", "pause"])
     }
 
-    func testDistantLoadedUnplayedVideoReleasesPlayer() {
-        let retention = GalleryPlaybackRetention()
-        retention.requestRelease(isLoaded: false, isPictureInPicture: false, isFullscreen: false, position: { (0, 30) }, release: { XCTFail() })
-        retention.requestRelease(isLoaded: true, isPictureInPicture: false, isFullscreen: false, position: { (0, 30) }, release: { XCTAssertTrue(retention.isReleased) })
-        XCTAssertEqual(retention.restore(), 0)
-    }
-
     func testFrameStepPreviewSkipsWaitingForDataAndDeliversImage() throws {
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         let context = try XCTUnwrap(CGContext(

@@ -1,5 +1,5 @@
 import XCTest
-@testable import GalleryUI
+import GalleryPlaybackRules
 
 final class PlaybackStoredPositionTests: XCTestCase {
     func testPositionNearTheEndIsCleared() {

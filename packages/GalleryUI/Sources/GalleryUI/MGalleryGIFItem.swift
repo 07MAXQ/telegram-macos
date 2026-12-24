@@ -1,4 +1,5 @@
 import Foundation
+import GalleryPlaybackRules
 import TelegramCore
 import MediaPlayerCore
 import Postbox
