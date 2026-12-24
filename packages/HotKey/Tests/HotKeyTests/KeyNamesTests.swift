@@ -5,7 +5,7 @@ final class KeyNamesTests: XCTestCase {
     private let control: UInt = 1 << 18, option: UInt = 1 << 19, shift: UInt = 1 << 17, command: UInt = 1 << 20
     private let named: [(key: String, code: UInt16, name: String)] = [
         ("return", 36, "↩"), ("tab", 48, "⇥"), ("space", 49, "⎵"), ("delete", 51, "⌫"), ("escape", 53, "⎋"), ("forward delete", 117, "⌦"),
-        ("caps lock", 57, "⇪"), ("right shift", 60, "⇧"), ("right option", 61, "⌥"), ("right control", 62, "⌃"), ("function", 63, "fn"),
+        ("caps lock", 57, "⇪"), ("function", 63, "fn"),
         ("volume up", 72, "🔊"), ("volume down", 73, "🔈"), ("mute", 74, "🔇"),
         ("F1", 122, "F1"), ("F2", 120, "F2"), ("F3", 99, "F3"), ("F4", 118, "F4"), ("F5", 96, "F5"),
         ("F6", 97, "F6"), ("F7", 98, "F7"), ("F8", 100, "F8"), ("F9", 101, "F9"), ("F10", 109, "F10"),
@@ -16,6 +16,10 @@ final class KeyNamesTests: XCTestCase {
     ]
     private let leftModifiers: [(key: String, code: UInt16)] = [("command", 55), ("shift", 56), ("option", 58), ("control", 59)]
 
+    private var rightModifiers: [(code: UInt16, flag: UInt, name: String)] {
+        [(54, command, "⌘"), (60, shift, "⇧"), (61, option, "⌥"), (62, control, "⌃")]
+    }
+
     func testNamedKeysNeverAskTheLayout() {
         for (key, code, name) in named {
             XCTAssertEqual(KeyNames.text(keyCode: code) { _ in "layout" }, name, key)
@@ -24,8 +28,8 @@ final class KeyNamesTests: XCTestCase {
     }
 
     func testEveryOtherKeyIsNamedByTheLayout() {
-        let known = Set(named.map { $0.code } + leftModifiers.map { $0.code })
-        XCTAssertEqual(known.count, named.count + leftModifiers.count)
+        let known = Set(named.map { $0.code } + leftModifiers.map { $0.code } + rightModifiers.map { $0.code })
+        XCTAssertEqual(known.count, named.count + leftModifiers.count + rightModifiers.count)
         for code in UInt16.min ... UInt16.max where !known.contains(code) {
             XCTAssertEqual(KeyNames.text(keyCode: code) { "key \($0)" }, "key \(code)")
         }
@@ -48,14 +52,25 @@ final class KeyNamesTests: XCTestCase {
         }
     }
 
-    func testARightModifierRepeatsTheGlyphOfItsFlag() {
-        XCTAssertEqual(KeyNames.text(keyCode: 60, modifiers: shift) { _ in nil }, "⇧⇧")
-        XCTAssertEqual(KeyNames.text(keyCode: 61, modifiers: option) { _ in nil }, "⌥⌥")
-        XCTAssertEqual(KeyNames.text(keyCode: 62, modifiers: control) { _ in nil }, "⌃⌃")
+    func testRightModifiersAppearOnceWithOrWithoutTheirOwnFlag() {
+        for (code, flag, name) in rightModifiers {
+            for modifiers in [UInt(0), flag] {
+                XCTAssertEqual(KeyNames.text(keyCode: code, modifiers: modifiers) { _ in
+                    XCTFail("Modifier should not use the keyboard layout")
+                    return nil
+                }, name)
+            }
+        }
+    }
+
+    func testRightModifiersKeepTheCanonicalOrderWithOtherModifiersHeld() {
+        XCTAssertEqual(KeyNames.text(keyCode: 62, modifiers: command | shift | control) { _ in nil }, "⌃⇧⌘")
+        XCTAssertEqual(KeyNames.text(keyCode: 61, modifiers: control | command) { _ in nil }, "⌃⌥⌘")
+        XCTAssertEqual(KeyNames.text(keyCode: 54, modifiers: command | option) { _ in nil }, "⌥⌘")
     }
 
     func testAKeyWithoutACharacterAddsNothing() {
-        XCTAssertEqual(KeyNames.text(keyCode: 54) { _ in nil }, "")
-        XCTAssertEqual(KeyNames.text(keyCode: 54, modifiers: command) { _ in nil }, "⌘")
+        XCTAssertEqual(KeyNames.text(keyCode: 0) { _ in nil }, "")
+        XCTAssertEqual(KeyNames.text(keyCode: 0, modifiers: command) { _ in nil }, "⌘")
     }
 }
