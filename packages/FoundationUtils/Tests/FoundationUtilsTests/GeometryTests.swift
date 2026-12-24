@@ -20,6 +20,13 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(size.centered(in: frame), size.centered(around: frame.center))
     }
 
+    func testPixelAlignedCenterUsesRenderScaleAndPreservesSize() {
+        let image = CGSize(width: 14, height: 4), box = CGSize(width: 5, height: 5)
+        XCTAssertEqual(image.centered(in: box, pixelScale: 1), CGRect(x: -5, y: 0, width: 14, height: 4))
+        XCTAssertEqual(image.centered(in: box, pixelScale: 2), CGRect(x: -4.5, y: 0.5, width: 14, height: 4))
+        XCTAssertEqual(image.centered(in: box, pixelScale: 0), CGRect(x: -4.5, y: 0.5, width: 14, height: 4))
+    }
+
     func testScalingRoundsTheOriginAndSizeIndependently() {
         let rect = CGRect(x: -1.25, y: 1.5, width: 5.25, height: 2.5)
         XCTAssertEqual(rect.apply(multiplier: CGSize(width: 2, height: 3)),

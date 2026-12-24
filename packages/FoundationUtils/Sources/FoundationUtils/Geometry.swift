@@ -57,6 +57,14 @@ public extension CGSize {
         return CGRect(origin: CGPoint(x: position.x - self.width / 2.0, y: position.y - self.height / 2.0), size: self)
     }
 
+    func centered(in bounds: CGSize, pixelScale: CGFloat) -> CGRect {
+        var rect = centered(around: CGPoint(x: bounds.width / 2, y: bounds.height / 2))
+        if pixelScale.isFinite, pixelScale > 0 {
+            rect.origin = CGPoint(x: floor(rect.origin.x * pixelScale) / pixelScale, y: floor(rect.origin.y * pixelScale) / pixelScale)
+        }
+        return rect
+    }
+
     func centered(in rect: CGRect) -> CGRect {
         let extent = rect.extent
         let origin = CGPoint(

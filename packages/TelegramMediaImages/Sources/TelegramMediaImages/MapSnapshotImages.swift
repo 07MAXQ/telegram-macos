@@ -1,5 +1,6 @@
 import ImageDecodeXPC
 import Foundation
+import FoundationUtils
 import SwiftSignalKit
 import TelegramCore
 import LoomCore; import LoomUI
@@ -38,7 +39,8 @@ func drawChatMapSnapshotImage(arguments: TransformImageArguments, data: ImageRen
         guard let bytes = data.fullSizeData else { return }
         if let image = decodeFullMediaImage(bytes) {
             if arguments.underfills { drawing.fill(arguments.drawingRect, blend: .copy) }
-            drawing.draw(image, in: arguments.centered(snappedToBoundingSize(image.size.aspectFilled(arguments.boundingSize), arguments), scale: System.backingScale), quality: .medium, blend: .copy)
+            let size = snappedToBoundingSize(image.size.aspectFilled(arguments.boundingSize), arguments)
+            drawing.draw(image, in: size.centered(in: arguments.boundingSize, pixelScale: drawing.scale), quality: .medium, blend: .copy)
         } else {
             var fill = LoomColor.white
             if case let .color(color)? = arguments.emptyColor { fill = color }
