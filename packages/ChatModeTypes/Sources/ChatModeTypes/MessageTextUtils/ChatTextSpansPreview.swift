@@ -158,18 +158,10 @@ extension ChatTextSpans {
         var result = self
         result.spans = LoomParsedSpans(LoomRichText(string: string, runs: runs))
         result.faces = .init(bold: base.bold, italic: base.italic, boldItalic: base.boldItalic, mono: base.mono, inks: inks, named: base.named)
-        var kept: [Link] = []
-        for link in links {
-            var pieces = [link.range]
-            for range in ranges {
-                pieces = pieces.flatMap { piece -> [NSRange] in
-                    let overlap = NSIntersectionRange(piece, range)
-                    guard overlap.length > 0 else { return [piece] }
-                    return [NSRange(location: piece.location, length: overlap.location - piece.location),
-                            NSRange(location: NSMaxRange(overlap), length: NSMaxRange(piece) - NSMaxRange(overlap))].filter { $0.length > 0 }
-                }
-            }
-            kept += pieces.map { Link(range: $0, value: link.value) }
+        let coverage = PreviewRangeCoverage(ranges.map { PreviewDeletion.offsets(location: $0.location, length: $0.length) })
+        var kept = links.flatMap { link in
+            coverage.subtract(from: PreviewDeletion.offsets(location: link.range.location, length: link.range.length))
+                .map { Link(range: NSRange($0), value: link.value) }
         }
         kept += added.map { Link(range: $0.range, value: $0.value) }
         result.links = kept.sorted { $0.range.location < $1.range.location }
