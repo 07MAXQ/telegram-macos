@@ -1,5 +1,3 @@
-import Foundation
-
 public enum ModelViewerLightingOption: String, Equatable, Sendable {
     case studio
     case soft
@@ -28,8 +26,8 @@ public struct ModelViewerSceneState: Equatable, Sendable {
     }
 
     public static func parse(_ imageName: String) -> ModelViewerSceneState? {
-        let parts = imageName.split(separator: ":").map(String.init)
-        guard parts.count >= 6 else { return nil }
+        let parts = imageName.split(separator: ":", maxSplits: 6, omittingEmptySubsequences: false)
+        guard parts.count >= 6, parts[0] == "modelViewer", !parts[5].isEmpty else { return nil }
         let lighting: ModelViewerLightingOption
         switch parts[3] {
         case "soft": lighting = .soft
@@ -47,7 +45,7 @@ public struct ModelViewerSceneState: Equatable, Sendable {
             autoRotating: parts[2] == "1",
             lighting: lighting,
             background: background,
-            resetToken: parts[5]
+            resetToken: String(parts[5])
         )
     }
 }

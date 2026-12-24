@@ -22,6 +22,22 @@ final class ModelViewerSceneStateTests: XCTestCase {
         )
     }
 
+    func testEmptyOptionsKeepTheirPositionsBeforeTheResetToken() {
+        XCTAssertEqual(
+            ModelViewerSceneState.parse("modelViewer:1:0::dark:r4:extra"),
+            ModelViewerSceneState(wireframe: true, autoRotating: false, lighting: .studio, background: .dark, resetToken: "r4")
+        )
+        XCTAssertEqual(
+            ModelViewerSceneState.parse("modelViewer::1:soft::0"),
+            ModelViewerSceneState(wireframe: false, autoRotating: true, lighting: .soft, background: .theme, resetToken: "0")
+        )
+    }
+
+    func testRejectsAnotherMediaNameOrAMissingResetToken() {
+        XCTAssertNil(ModelViewerSceneState.parse("thumbnail:1:0:soft:light:r1"))
+        XCTAssertNil(ModelViewerSceneState.parse("modelViewer:1:0:soft:light::extra"))
+    }
+
     func testRejectsTooFewSegments() {
         XCTAssertNil(ModelViewerSceneState.parse("modelViewer:1:0:soft:light"))
         XCTAssertNil(ModelViewerSceneState.parse("modelViewer:"))
