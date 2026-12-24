@@ -31,6 +31,29 @@ final class CanvasViewportTests: XCTestCase {
         XCTAssertEqual(Double(small.scale), 1, accuracy: 1e-9)
     }
 
+    func testImageEdgesAndHitTestingUseTheSameScaleAfterFractionalFit() {
+        for (box, image) in [(CGSize(width: 50, height: 50), CGSize(width: 101, height: 19)),
+                             (CGSize(width: 50, height: 50), CGSize(width: 19, height: 101))] {
+            var canvas = CanvasViewport(size: box, imageSize: image)
+            for zoom in [1.0, 1.7, 3.0] {
+                canvas.setZoom(zoom, anchor: CGPoint(x: 12, y: 27))
+                let frame = canvas.contentFrame
+                let imageCorner = CGPoint(x: image.width, y: image.height)
+                check(canvas.canvas(imageCorner), frame.maxX, frame.maxY)
+                check(canvas.reference(CGPoint(x: frame.maxX, y: frame.maxY)), image.width, image.height)
+                XCTAssertEqual(frame.width / frame.height, image.width / image.height, accuracy: 1e-9)
+            }
+        }
+    }
+
+    func testInvalidImageDimensionsDoNotDivideByZero() {
+        for image in [CGSize.zero, CGSize(width: 0, height: 15), CGSize(width: CGFloat.infinity, height: 15)] {
+            let canvas = viewport(100, 100, image)
+            XCTAssertEqual(canvas.contentFrame.size, .zero)
+            XCTAssertEqual(canvas.reference(canvas.center), .zero)
+        }
+    }
+
     func testEmptyCanvasKeepsFiniteGeometry() {
         let empty = viewport(0, 0, CGSize(width: 800, height: 600))
         for value in [empty.contentFrame.origin.x, empty.contentFrame.origin.y, empty.scale] {

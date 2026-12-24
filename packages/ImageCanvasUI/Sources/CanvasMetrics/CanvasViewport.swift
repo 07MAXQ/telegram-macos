@@ -8,24 +8,12 @@ public struct CanvasViewport {
 
     public init(size: CGSize, imageSize: CGSize) {
         self.size = size
-        self.imageSize = imageSize
-    }
-
-    private var fitted: CGSize {
-        let limit = CGSize(width: max(1, size.width), height: max(1, size.height))
-        var result = imageSize
-        if result.width > limit.width {
-            result = CGSize(width: limit.width, height: (result.height * limit.width / max(result.width, 1)).rounded(.up))
-        }
-        if result.height > limit.height {
-            result = CGSize(width: (result.width * limit.height / max(result.height, 1)).rounded(.up), height: limit.height)
-        }
-        return result
+        self.imageSize = imageSize.width > 0 && imageSize.height > 0 && imageSize.width.isFinite && imageSize.height.isFinite ? imageSize : .zero
     }
 
     private var scaled: CGSize {
-        let base = fitted
-        return CGSize(width: base.width * zoom, height: base.height * zoom)
+        let scale = scale
+        return CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
     }
 
     public var contentFrame: CGRect {
@@ -37,7 +25,10 @@ public struct CanvasViewport {
         return CGRect(origin: CGPoint(x: origin(size.width, content.width, offset.x), y: origin(size.height, content.height, offset.y)), size: content)
     }
 
-    public var scale: CGFloat { scaled.width / max(1, imageSize.width) }
+    public var scale: CGFloat {
+        guard imageSize != .zero else { return 1 }
+        return zoom * min(1, max(1, size.width) / imageSize.width, max(1, size.height) / imageSize.height)
+    }
 
     public var center: CGPoint { CGPoint(x: size.width / 2, y: size.height / 2) }
 
