@@ -1,0 +1,37 @@
+name: Linux fingerprint verification queue
+on:
+  push:
+    branches: [verify/linux-verification-cancel]
+permissions:
+  contents: read
+jobs:
+  verification:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Import Swift signing keys
+        if: runner.os == 'Linux'
+        shell: bash
+        run: curl --fail --silent --show-error --location --compressed https://www.swift.org/keys/all-keys.asc | gpg --batch --import -
+      - uses: swift-actions/setup-swift@v3
+        with:
+          swift-version: '6.2.3'
+      - name: Run fingerprint-verification tests through SwiftPM
+        run: swift test --package-path packages/PlatformServices --filter FprintUserVerificationTests
+      - name: Run Linux platform tests
+        run: swift test --package-path packages/PlatformServices --skip-build --filter PlatformLinuxTests
+      - name: Check repository lints
+        if: runner.os == 'Linux'
+        run: |
+          python3 -B tools/lint-portable --ci
+          python3 -B tools/lint-platform --ci
+          python3 -B tools/lint-swift-size --ci
+          python3 -B tools/lint-skin-coverage --ci
+          python3 -B tools/lint-skin-branches --ci
