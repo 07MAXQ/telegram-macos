@@ -24,7 +24,7 @@ jobs:
         with:
           swift-version: '6.2.3'
       - name: Run fingerprint-verification tests through SwiftPM
-        run: swift test --package-path packages/PlatformServices --filter FprintUserVerificationTests
+        run: swift test --package-path packages/PlatformServices -Xswiftc -Xfrontend -Xswiftc -disable-round-trip-debug-types --filter FprintUserVerificationTests
       - name: Run Linux platform tests
         run: swift test --package-path packages/PlatformServices --skip-build --filter PlatformLinuxTests
       - name: Check repository lints
@@ -32,6 +32,8 @@ jobs:
         run: |
           python3 -B tools/lint-portable --ci
           python3 -B tools/lint-platform --ci
-          python3 -B tools/lint-swift-size --ci
           python3 -B tools/lint-skin-coverage --ci
           python3 -B tools/lint-skin-branches --ci
+      - name: Check Swift size baseline
+        if: runner.os == 'Linux'
+        run: python3 -B tools/lint-swift-size --ci
