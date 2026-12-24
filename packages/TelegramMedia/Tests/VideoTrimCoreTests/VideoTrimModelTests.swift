@@ -294,6 +294,23 @@ final class VideoTrimModelTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(seekTime(end.step(forward: true))), 8, accuracy: 0.0001)
     }
 
+    func testKeyboardDoesNotInterruptPointerSeeking() {
+        var model = self.model(position: 5)
+        XCTAssertEqual(model.press(x: 200), [.beginSeeking, .seek(5)])
+        XCTAssertTrue(model.step(forward: true).isEmpty)
+        XCTAssertEqual(model.position, 5)
+        XCTAssertEqual(model.release(x: 200), [.endSeeking])
+        XCTAssertEqual(model.step(forward: true), [.beginSeeking, .seek(5.25), .endSeeking])
+    }
+
+    func testKeyboardDoesNotStartSeekingDuringATrimDrag() {
+        var model = self.model(trimStart: 2, trimEnd: 8, position: 5)
+        XCTAssertEqual(model.press(x: 80), [.beginTrimming])
+        XCTAssertTrue(model.step(forward: false).isEmpty)
+        XCTAssertEqual(model.position, 5)
+        XCTAssertEqual(model.release(x: 80), [.endTrimming])
+    }
+
     func testKeyboardIsIgnoredWithoutADurationOrWhenCollapsed() {
         var empty = self.model(trimEnd: 0, duration: 0)
         XCTAssertTrue(empty.step(forward: true).isEmpty)

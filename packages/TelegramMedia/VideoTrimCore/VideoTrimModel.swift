@@ -401,7 +401,7 @@ public struct VideoTrimModel: Equatable {
     }
 
     public mutating func step(forward: Bool) -> [Effect] {
-        guard isEnabled, !isCollapsedTrack, duration > 0 else {
+        guard isEnabled, !isCollapsedTrack, duration > 0, drag == nil else {
             return []
         }
         let delta = forward ? VideoTrimModel.keyboardStep : -VideoTrimModel.keyboardStep
