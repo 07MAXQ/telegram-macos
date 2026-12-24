@@ -1,13 +1,12 @@
 import Foundation
-import InputView
 
-func chatQuoteTextRange(in shown: ChatTextValue, text: String, offset: Int?) -> NSRange? {
+func chatQuoteTextRange(in shown: String, substitutions: [(range: NSRange, original: String)], text: String, offset: Int?) -> NSRange? {
     guard !text.isEmpty else { return nil }
     var replacements: [(layout: NSRange, original: NSRange)] = []
-    let originalString = NSMutableString()
-    let layoutText = shown.string as NSString
+    let layoutText = shown as NSString
+    let originalString = NSMutableString(capacity: layoutText.length)
     var cursor = 0
-    for substitution in shown.substitutions where substitution.range.location >= cursor && NSMaxRange(substitution.range) <= layoutText.length {
+    for substitution in substitutions where substitution.range.location >= cursor && NSMaxRange(substitution.range) <= layoutText.length {
         originalString.append(layoutText.substring(with: NSRange(location: cursor, length: substitution.range.location - cursor)))
         replacements.append((substitution.range, NSRange(location: originalString.length, length: (substitution.original as NSString).length)))
         originalString.append(substitution.original)

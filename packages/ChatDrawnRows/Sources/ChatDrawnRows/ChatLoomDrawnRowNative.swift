@@ -1284,7 +1284,7 @@ public final class ChatLoomDrawnRowNative {
 
     public static func quoteSpans(layoutText: ChatTextValue, blockRanges: [NSRange], blockStrings: [NSString], text: String, offset: Int?) -> [QuoteSpan] {
         let count = min(blockRanges.count, blockStrings.count)
-        let layoutRange = chatQuoteTextRange(in: layoutText, text: text, offset: offset)
+        let layoutRange = chatQuoteTextRange(in: layoutText.string, substitutions: layoutText.substitutions, text: text, offset: offset)
         if let layoutRange {
             var spans: [QuoteSpan] = []
             for index in 0 ..< count {
