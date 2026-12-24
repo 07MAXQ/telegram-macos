@@ -23,6 +23,7 @@ let package = Package(
     name: "Strings",
     platforms: [.macOS(.v10_13)],
     products: [
+        .library(name: "PhoneNumbers", targets: ["PhoneNumbers"]),
         .library(
             name: "Strings",
             targets: ["Strings"]),
@@ -38,6 +39,7 @@ let package = Package(
         .package(name: "PlatformServices", path: "../PlatformServices"),
     ] + nativePackages,
     targets: [
+        .target(name: "PhoneNumbers", exclude: ["LICENSE"]),
         .target(
             name: "IdentifiedEquatable",
             dependencies: [],
