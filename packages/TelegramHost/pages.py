@@ -26,6 +26,7 @@ PEERS = {"peerId": None, "chatId": None, "userId": USER, "fromPeerId": USER, "re
 GROUPS, CHANNELS = ("group", "supergroup", "forum", "topic", "permissions"), ("channel", "boost", "stats", "postsuggestion")
 MARK = re.compile(r"^page-(\w+)(?: (.*))?$")
 NOISE = re.compile(r"OfflineAccountSeed|^\s*$|libEGL|MESA|dconf|^Current stack trace|^\d+\s+\S+\s+0x")
+LOG_ERROR = re.compile(r"\b(error|failed|failure|exception)\b", re.I)
 STARTUP = 90
 PRESSES = 60
 SURROUNDINGS = {"motion", "theme", "time"}
@@ -167,9 +168,17 @@ class PageLog:
 
     def __init__(self, lines=()):
         self.fatal = self.binding = self.error = None
-        self.errors = set()
+        self.entries = set()
         for line in lines:
             self.add(line)
+
+    @staticmethod
+    def order(line):
+        return LOG_ERROR.search(line) is None, line
+
+    @property
+    def errors(self):
+        return {line for _, line in self.entries}
 
     def add(self, line):
         if self.fatal is None and re.search(r"Fatal error|Assertion failed|Precondition failed", line):
@@ -178,12 +187,13 @@ class PageLog:
             self.binding = line
         if NOISE.search(line):
             return
-        if self.error is None and re.search(r"\b(error|failed|failure|exception)\b", line, re.I):
+        entry = self.order(line)
+        if self.error is None and not entry[0]:
             self.error = line
         if "is bound to" not in line and not re.search(r"Fatal error|\*\*\* ", line):
-            self.errors.add(line)
-            if len(self.errors) > self.limit:
-                self.errors.remove(max(self.errors))
+            self.entries.add(entry)
+            if len(self.entries) > self.limit:
+                self.entries.remove(max(self.entries))
 
 
 @contextmanager
@@ -388,7 +398,7 @@ def merge_results(results, incoming):
             page["previous_mac"] = mac_texts(previous)
             actions, errors = diagnostics(previous)
             current_actions, current_errors = diagnostics(page)
-            page["diagnostics"] = actions | current_actions, set(sorted(errors | current_errors)[:PageLog.limit])
+            page["diagnostics"] = actions | current_actions, set(sorted(errors | current_errors, key=PageLog.order)[:PageLog.limit])
         results[name] = page
 
 

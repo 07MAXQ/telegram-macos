@@ -544,6 +544,24 @@ final class Host {
         report = self.page_report("a", start)
         self.assertIn("| `a` (day) | yes | 2 texts |  |  | `a`, `b`, `c`, `shared` | error a; error b; error c; error d |", report)
 
+    def test_report_keeps_an_earlier_error_over_later_log_noise(self):
+        attempts = 0
+
+        def start(program, batch):
+            nonlocal attempts
+            lines = ["page-opens a"]
+            if program.theme == "day":
+                attempts += 1
+                if attempts == 1:
+                    lines += ["reading preferences failed", "page-action missing"]
+                else:
+                    lines += ["background note d", "background note c", "background note b", "background note a"]
+            return program.follow(None, Pipe(*lines, shown("a"), "page-closed a", "page-end"), batch)
+
+        report = self.page_report("a", start)
+        self.assertEqual(attempts, 2)
+        self.assertIn("| `a` (day) | yes | 2 texts |  |  | `missing` | background note a; background note b; background note c; reading preferences failed |", report)
+
     def test_the_table_separates_gaps_from_what_the_caller_gives(self):
         lines = ["page-opens a", shown("a", missing=["app.row", "account.add"]), "page-action a.unset", "page-closed a", "page-opens b", shown("b", 0, ["app.list"]), "page-closed b", "page-opens c", shown("c", 0), "page-closed c", "page-end"]
         results = self.follow(*lines)[0].results
@@ -779,8 +797,9 @@ final class Host {
         program, _ = self.follow(*events, "page-closed sample", "page-end")
         page = program.results["sample"]
         self.assertEqual(pages.answer(page), "error write failed")
-        self.assertEqual(page["log"].errors, set(warnings[-4:]))
-        self.assertEqual(pages.row(page, {}, "", Code())[-1], sorted(warnings[-4:]))
+        expected = {*warnings[-2:], "write failed", "z error"}
+        self.assertEqual(page["log"].errors, expected)
+        self.assertEqual(pages.row(page, {}, "", Code())[-1], sorted(expected))
         self.assertEqual(pages.reason(page | {"end": "refused"}, {}, "", Code()), "no: `Host` is not in the program")
         self.assertEqual(pages.reason(page | {"end": "crashes"}, {}, "", Code()), "crashes: Fatal error: first")
 
